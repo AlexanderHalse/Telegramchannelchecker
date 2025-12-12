@@ -4,8 +4,6 @@ import asyncio
 from telethon import TelegramClient, events
 import aiohttp
 
-# ---------- ENV CONFIG ----------
-
 API_ID = int(os.environ["TG_API_ID"])
 API_HASH = os.environ["TG_API_HASH"]
 
@@ -34,16 +32,6 @@ logging.basicConfig(
 )
 logger = logging.getLogger(__name__)
 
-# ---------- PARSE ROUTES ----------
-
-# TG_ROUTES example:
-# TG_ROUTES=@chan1|https://url1,https://url2;@chan2|https://url3
-#
-# ROUTES = {
-#   "@chan1": ["https://url1", "https://url2"],
-#   "@chan2": ["https://url3"],
-# }
-
 ROUTES: dict[str, list[str]] = {}
 
 for pair in ROUTES_RAW.split(";"):
@@ -70,13 +58,11 @@ def _normalize_channel_key(key: str):
     key = key.strip()
     if not key:
         return None
-    # If it looks like an integer, convert to int (for numeric chat IDs like -100123...)
     if key.startswith("-") or key.isdigit():
         try:
             return int(key)
         except ValueError:
             pass
-    # Otherwise treat as username (e.g. "@channel")
     return key
 
 
@@ -122,11 +108,6 @@ async def send_to_webhooks(
 
 
 def _resolve_channel_key_for_payload(username, chat_id):
-    """
-    Decide which key to use for routing lookup:
-    1) if username exists (e.g. 'mychannel' or '@mychannel'), normalize as '@mychannel'
-    2) else use numeric chat_id (int -> str)
-    """
     if username:
         uname = username if username.startswith("@") else f"@{username}"
         if uname in ROUTES:
@@ -147,10 +128,8 @@ async def handler(event):
     chat_id = chat.id
     text = msg.message or ""
 
-    # Which route key to look up
     route_key = _resolve_channel_key_for_payload(username, chat_id)
 
-    # Build final webhook list: per-channel + default (if any)
     target_webhooks: list[str] = []
     if route_key and route_key in ROUTES:
         target_webhooks.extend(ROUTES[route_key])
@@ -192,7 +171,7 @@ async def main():
     logger.info("Starting Telegram watcher.")
     logger.info("Channel filters: %s", ", ".join(map(str, CHANNEL_FILTERS)))
 
-    await client.start()  # first run: asks phone + SMS/Telegram code
+    await client.start()
     me = await client.get_me()
     logger.info("Authorized as: %s (id=%s)", me.username or me.first_name, me.id)
 
